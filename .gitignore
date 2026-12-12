@@ -1,0 +1,23 @@
+# credenciais (NUNCA versionar)
+.env
+
+# dados processados: regeneraveis pelo pipeline
+# Se houver dados pessoais, mantenha o repositorio privado.
+data/processed/*
+
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.DS_Store
+Thumbs.db
+.pytest_cache/
+.ipynb_checkpoints/
+
+# power bi
+.pbi/
+*.pbix.bak
+powerbi/**/localSettings.json
+powerbi/**/cache.abf
