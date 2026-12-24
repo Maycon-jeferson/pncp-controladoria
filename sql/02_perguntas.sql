@@ -1,0 +1,1 @@
+-- Consultas de negócio serão implementadas após a carga do modelo dimensional.

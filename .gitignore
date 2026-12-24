@@ -1,23 +1,27 @@
-# credenciais (NUNCA versionar)
+# credenciais locais
 .env
 
-# dados processados: regeneraveis pelo pipeline
-# Se houver dados pessoais, mantenha o repositorio privado.
-data/processed/*
-
-
-# python
-__pycache__/
-*.pyc
+# Python e ambientes virtuais
 .venv/
 venv/
-.DS_Store
-Thumbs.db
+__pycache__/
+*.py[cod]
 .pytest_cache/
 .ipynb_checkpoints/
 
-# power bi
-.pbi/
-*.pbix.bak
+# dados gerados pelo ETL
+/data/processed/*
+!/data/processed/.gitkeep
+
+# arquivos temporários e logs
+*.tmp
+*.temp
+*.log
+.DS_Store
+Thumbs.db
+
+# arquivos locais do Power BI
+powerbi/.pbi/
 powerbi/**/localSettings.json
 powerbi/**/cache.abf
+*.pbix.bak
