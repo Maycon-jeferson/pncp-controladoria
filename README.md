@@ -13,12 +13,36 @@ Projeto de ETL e análise das contratações públicas federais do PNCP publicad
 
 ## Tecnologias
 
-Python 3.10+, Pandas, PostgreSQL, psycopg2, SQL e Power BI Desktop.
+Python 3.10 ou superior, Pandas, PostgreSQL, psycopg2, SQL e Power BI Desktop.
 
-## Configuração
+## Preparar o ambiente Python
 
-1. Crie um ambiente virtual e instale as dependências com `pip install -r requirements.txt`.
-2. Copie `.env.example` para `.env` e informe as credenciais locais do PostgreSQL.
-3. Não versione o arquivo `.env` nem credenciais reais.
+No PowerShell, na pasta do projeto:
 
-O pipeline e as consultas serão completados nas próximas etapas.
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
+
+Para confirmar Python, Pandas e o driver PostgreSQL:
+
+```powershell
+python --version
+python -c "import pandas, psycopg2; print('pandas', pandas.__version__); print('psycopg2', psycopg2.__version__)"
+```
+
+## Configurar e testar PostgreSQL
+
+Instale/inicie o PostgreSQL local, crie o banco `pncp_controladoria`, copie `.env.example` para `.env` e configure as credenciais locais. Depois, com o ambiente virtual ativo, teste a conexão:
+
+```powershell
+python -c "from src import banco; c = banco.conectar(); print('Conexão PostgreSQL OK; versão:', c.server_version); c.close()"
+```
+
+O teste precisa de um servidor PostgreSQL ativo na configuração indicada pelo `.env`. Não versione `.env` nem credenciais reais.
+
+## Andamento
+
+O ambiente Python e as dependências foram preparados. O pipeline e as consultas serão completados nas próximas etapas.
