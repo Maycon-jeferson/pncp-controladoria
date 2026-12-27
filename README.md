@@ -46,3 +46,7 @@ O teste precisa de um servidor PostgreSQL ativo na configuração indicada pelo 
 ## Andamento
 
 O ambiente Python e as dependências foram preparados. O pipeline e as consultas serão completados nas próximas etapas.
+
+## Auditoria inicial
+
+Os achados, contagens e decisões de tratamento dos arquivos brutos estão em [docs/auditoria_inicial.md](docs/auditoria_inicial.md).
