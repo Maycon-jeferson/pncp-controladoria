@@ -45,7 +45,18 @@ O teste precisa de um servidor PostgreSQL ativo na configuração indicada pelo 
 
 ## Andamento
 
-O ambiente Python e as dependências foram preparados. O pipeline e as consultas serão completados nas próximas etapas.
+O ambiente Python e as dependências estão preparados. A transformação dos CSVs gera a fato e as quatro dimensões em `data/processed/`.
+
+## Executar a limpeza e transformação
+
+Com o ambiente virtual ativo:
+
+```powershell
+python -m src.limpeza
+python -m src.montar_tabelas
+```
+
+O primeiro comando executa os casos de exemplo das funções de limpeza. O segundo lê os três CSVs como texto, seleciona resultados elegíveis, aplica as regras de negócio e grava as tabelas tratadas. Os arquivos em `data/processed/` são regeneráveis e ficam fora do Git.
 
 ## Auditoria inicial
 
