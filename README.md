@@ -4,12 +4,16 @@ Projeto de ETL e análise das contratações públicas federais do PNCP publicad
 
 ## Estrutura
 
-- `data/raw/`: CSVs oficiais recebidos no kit do projeto.
-- `data/processed/`: arquivos gerados pelo pipeline.
+- `data/raw/`: camada Bronze, com os CSVs oficiais preservados como recebidos.
+- `data/processed/silver/`: tabelas de origem limpas, antes de joins e regras finais.
+- `data/processed/gold/`: fato, dimensões e resumo de rejeições prontos para análise.
 - `src/`: scripts Python originais do kit do mentor.
 - `sql/`: criação do banco e consultas de negócio.
 - `powerbi/`: arquivo do relatório Power BI.
 - `docs/`: materiais complementares do projeto.
+- `notebooks/`: cadernos de execução Bronze → Silver e Silver → Gold.
+
+> **Nota:** Rode primeiro o notebook Bronze → Silver e depois o Silver → Gold. Bronze permanece intacta; Silver e Gold são geradas localmente e podem ser recriadas.
 
 ## Tecnologias
 
@@ -45,7 +49,7 @@ O teste precisa de um servidor PostgreSQL ativo na configuração indicada pelo 
 
 ## Andamento
 
-O ambiente Python e as dependências estão preparados. A transformação dos CSVs gera a fato e as quatro dimensões em `data/processed/`.
+O ambiente Python e as dependências estão preparados. O pipeline mantém Bronze em `data/raw/` e gera as camadas Silver e Gold em `data/processed/`.
 
 ## Executar a limpeza e transformação
 
@@ -56,7 +60,9 @@ python -m src.limpeza
 python -m src.montar_tabelas
 ```
 
-O primeiro comando executa os casos de exemplo das funções de limpeza. O segundo lê os três CSVs como texto, seleciona resultados elegíveis, aplica as regras de negócio e grava as tabelas tratadas. Os arquivos em `data/processed/` são regeneráveis e ficam fora do Git.
+O primeiro comando executa os casos de exemplo das funções de limpeza. Para executar o ETL em etapas, abra e rode primeiro todas as células de [05_bronze_para_silver.ipynb](notebooks/05_bronze_para_silver.ipynb), depois as de [06_silver_para_gold.ipynb](notebooks/06_silver_para_gold.ipynb). O primeiro notebook gera as tabelas limpas em `data/processed/silver/`; o segundo lê Silver e gera fato, dimensões e rejeições em `data/processed/gold/`. As camadas são regeneráveis e ficam fora do Git.
+
+Como atalho, `python -m src.montar_tabelas` também executa as duas etapas em sequência. As decisões e contagens de rejeição estão em [docs/transformacoes_etapa_05.md](docs/transformacoes_etapa_05.md).
 
 ## Auditoria inicial
 

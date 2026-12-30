@@ -9,8 +9,11 @@ import os
 from pathlib import Path
 
 PASTA_RAIZ = Path(__file__).resolve().parents[1]
-PASTA_RAW = PASTA_RAIZ / "data" / "raw"      # base BRUTA fornecida (CSV, tudo texto)
-PASTA_PROCESSED = PASTA_RAIZ / "data" / "processed"  # onde voce grava as tabelas limpas
+PASTA_RAW = PASTA_RAIZ / "data" / "raw"      # Bronze: CSVs oficiais, preservados como recebidos
+PASTA_BRONZE = PASTA_RAW
+PASTA_PROCESSED = PASTA_RAIZ / "data" / "processed"  # raiz local das camadas geradas
+PASTA_SILVER = PASTA_PROCESSED / "silver"   # tabelas limpas, ainda na granularidade de origem
+PASTA_GOLD = PASTA_PROCESSED / "gold"       # fato e dimensões do modelo analítico
 PASTA_SQL = PASTA_RAIZ / "sql"
 
 

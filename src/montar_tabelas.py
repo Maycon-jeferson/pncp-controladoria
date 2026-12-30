@@ -1,7 +1,7 @@
 """Transforma os CSVs brutos do PNCP em uma fato e quatro dimensões.
 
-Execute com `python -m src.montar_tabelas`. Os CSVs tratados são gravados em
-`data/processed/` e as contagens de conferência aparecem no terminal.
+Execute com `python -m src.montar_tabelas`. Tabelas Silver e Gold são gravadas
+sob `data/processed/`; os CSVs Bronze em `data/raw/` permanecem intactos.
 """
 
 import pandas as pd
@@ -23,7 +23,7 @@ def ler(nome):
     return pd.read_csv(config.PASTA_RAW / f"{nome}.csv", dtype=str, keep_default_na=False)
 
 
-def main():
+def gerar_silver():
     compras, itens, resultados = ler("compras"), ler("itens"), ler("resultados")
     print(f"Linhas lidas: compras={len(compras)}  itens={len(itens)}  resultados={len(resultados)}   (prova real: 2042 / 7077 / 15896)")
 
@@ -71,9 +71,43 @@ def main():
     for coluna in ["quantidade_homologada", "valor_unitario_homologado"]:
         resultados[coluna] = resultados[coluna].map(limpeza.converter_numero)
     resultados["data_resultado"] = resultados["data_resultado"].map(limpeza.converter_data)
-    # Resultado cancelado = a coluna data_cancelamento esta preenchida. compare com o texto vazio ""
-    resultados["cancelado"] = resultados["data_cancelamento"].map(limpeza.limpar_texto).notna()
+    cancelamento_limpo = resultados["data_cancelamento"].map(limpeza.limpar_texto)
+    resultados["cancelado"] = cancelamento_limpo.notna()
+    resultados["data_cancelamento"] = cancelamento_limpo.map(limpeza.converter_data)
 
+    # SILVER: uma cópia limpa de cada tabela de origem, antes da seleção de resultados.
+    config.PASTA_SILVER.mkdir(parents=True, exist_ok=True)
+    for nome, tabela in [("compras_limpas", compras), ("itens_limpos", itens), ("resultados_limpos", resultados)]:
+        tabela.to_csv(config.PASTA_SILVER / f"{nome}.csv", index=False, encoding="utf-8")
+    return {"compras": compras, "itens": itens, "resultados": resultados}
+
+
+def _ler_silver():
+    """Lê Silver e restaura tipos de trabalho sem alterar as chaves como texto."""
+    compras = pd.read_csv(config.PASTA_SILVER / "compras_limpas.csv", dtype=str, keep_default_na=False)
+    itens = pd.read_csv(config.PASTA_SILVER / "itens_limpos.csv", dtype=str, keep_default_na=False)
+    resultados = pd.read_csv(config.PASTA_SILVER / "resultados_limpos.csv", dtype=str, keep_default_na=False)
+
+    compras["modalidade_id"] = pd.to_numeric(compras["modalidade_id"], errors="coerce").astype("Int64")
+    compras["data_publicacao"] = compras["data_publicacao"].map(limpeza.converter_data)
+
+    itens["numero_item"] = pd.to_numeric(itens["numero_item"], errors="raise").astype(int)
+    for coluna in ["quantidade", "valor_unitario_estimado"]:
+        itens[coluna] = itens[coluna].map(limpeza.converter_numero)
+    itens["sigiloso"] = itens["sigiloso"].str.strip().str.lower().eq("true")
+
+    resultados["numero_item"] = pd.to_numeric(resultados["numero_item"], errors="raise").astype(int)
+    for coluna in ["quantidade_homologada", "valor_unitario_homologado"]:
+        resultados[coluna] = resultados[coluna].map(limpeza.converter_numero)
+    resultados["data_resultado"] = resultados["data_resultado"].map(limpeza.converter_data)
+    resultados["data_cancelamento"] = resultados["data_cancelamento"].map(limpeza.converter_data)
+    resultados["cancelado"] = resultados["cancelado"].str.strip().str.lower().eq("true")
+    return compras, itens, resultados
+
+
+def gerar_gold():
+    """Lê Silver e grava fato, dimensões e resumo das rejeições na camada Gold."""
+    compras, itens, resultados = _ler_silver()
     # =========================================================================================
     # ETAPA 2 - UM VENCEDOR POR ITEM  (regra 2)
     # =========================================================================================
@@ -130,9 +164,12 @@ def main():
     ]
     # PRONTO: conta apenas o primeiro motivo de cada item, na ordem das regras.
     rejeitado = pd.Series(False, index=fato.index)
+    contagens_rejeicao = []
     for motivo, condicao in motivos:
         novos = condicao & ~rejeitado
-        print(f"   {motivo}: {novos.sum()}")
+        quantidade_rejeitada = int(novos.sum())
+        contagens_rejeicao.append({"motivo": motivo, "itens": quantidade_rejeitada})
+        print(f"   {motivo}: {quantidade_rejeitada}")
         rejeitado |= condicao
     print(f"Itens rejeitados (nao entram na fato): {rejeitado.sum()}   (prova real: 99)")
     # fique so com os itens NAO rejeitados (use ~rejeitado)
@@ -238,10 +275,13 @@ def main():
     # =========================================================================================
     # ETAPA 10 - SALVAR E CONFERIR (pronto)
     # =========================================================================================
-    config.PASTA_PROCESSED.mkdir(parents=True, exist_ok=True)
+    config.PASTA_GOLD.mkdir(parents=True, exist_ok=True)
     for nome, tabela in [("fato_item_contratado", fato), ("dim_orgao", dim_orgao), ("dim_fornecedor", dim_fornecedor),
                          ("dim_modalidade", dim_modalidade), ("dim_localidade", dim_localidade)]:
-        tabela.to_csv(config.PASTA_PROCESSED / f"{nome}.csv", index=False, encoding="utf-8")
+        tabela.to_csv(config.PASTA_GOLD / f"{nome}.csv", index=False, encoding="utf-8")
+    pd.DataFrame(contagens_rejeicao).to_csv(
+        config.PASTA_GOLD / "resumo_rejeicoes.csv", index=False, encoding="utf-8"
+    )
 
     comp = fato["comparavel"] == 1
     est_comp = fato.loc[comp, "valor_total_estimado"].sum()
@@ -261,6 +301,20 @@ def main():
     print(f"itens sem ciclo .......... {fato['dias_ciclo'].isna().sum()}      (230)")
     print("perfil (% do volume) ..... ", (100 * fato.groupby("perfil_gasto")["valor_total_homologado"].sum()
                                          / fato["valor_total_homologado"].sum()).round(1).to_dict(), "    (referência: Obras 60,8 | Serviços 36,6 | Bens 2,6)")
+    return {
+        "fato": fato,
+        "dim_orgao": dim_orgao,
+        "dim_fornecedor": dim_fornecedor,
+        "dim_modalidade": dim_modalidade,
+        "dim_localidade": dim_localidade,
+        "rejeicoes": pd.DataFrame(contagens_rejeicao),
+    }
+
+
+def main():
+    """Executa Bronze → Silver → Gold em sequência pela linha de comando."""
+    gerar_silver()
+    return gerar_gold()
 
 
 if __name__ == "__main__":

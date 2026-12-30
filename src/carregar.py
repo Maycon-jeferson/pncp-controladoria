@@ -27,8 +27,8 @@ from src import banco, config, montar_tabelas
 
 
 def ler(nome, **opcoes):
-    """PRONTA. Le um CSV de data/processed. Campo vazio vira NaN (que mais abaixo vira None = NULL no banco)."""
-    return pd.read_csv(config.PASTA_PROCESSED / f"{nome}.csv", keep_default_na=False, na_values=[""], **opcoes)
+    """Le uma tabela Gold. Campo vazio vira NaN e depois None/NULL no banco."""
+    return pd.read_csv(config.PASTA_GOLD / f"{nome}.csv", keep_default_na=False, na_values=[""], **opcoes)
 
 
 def tuplas(tabela, colunas):

@@ -25,3 +25,4 @@ powerbi/.pbi/
 powerbi/**/localSettings.json
 powerbi/**/cache.abf
 *.pbix.bak
+.vscode/settings.json
