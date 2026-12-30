@@ -1,26 +1,4 @@
-"""
-carregar.py - CARGA NO POSTGRESQL
-Necessario completar os trechos com ____
-
-Passos:
-1) cria as tabelas no banco previamente criado (executa o sql/01_criar_banco.sql)
-2) carrega as 4 DIMENSOES
-3) carrega a FATO
-4) confere as contagens
-
-Usar apenas o que o kit ja traz: src/config.py e src/banco.py (conectar, executar_script, inserir_em_lote, consultar).
-O sql/01_criar_banco.sql e o SEU script: crie esse arquivo antes de rodar a carga.
-Crie o banco pncp_controladoria previamente no pgAdmin. O SQL deve criar apenas as tabelas e restricoes.
-Use CREATE TABLE IF NOT EXISTS ou recriacao controlada. Nao inclua COMMIT no arquivo SQL.
-A coluna sk_fato deve ser gerada pelo banco (IDENTITY), pois nao vem no CSV.
-Atencao: a prova real inclui 3 totais homologados arredondados a R$ 0,00.
-Use CHECK (valor_total_homologado >= 0); precos unitarios e quantidade continuam > 0.
-Dica: veja a carga em lote do 1_extrair.py do Desafio Transparencia (banco.inserir_em_lote).
-
-COMO RODAR (executa tambem a transformacao): python -m src.carregar
-
-Observacao: Estes sao trechos de codigo para lhe auxiliar. Nem tudo funcionaram de primeira, adaptacoes e ajustes sao necessarios.
-"""
+"""Gera Gold e executa o Full Load transacional no PostgreSQL."""
 
 import pandas as pd
 from src import banco, config, montar_tabelas
@@ -41,11 +19,9 @@ def tuplas(tabela, colunas):
 
 def inserir(con, tabela, colunas, dados):
     """Monta o INSERT INTO ... VALUES (%s, %s, ...) e envia todas as linhas de uma vez."""
-    # Um %s para cada coluna. COMPLETE: monte uma lista com "%s" repetido len(colunas) vezes:  ["%s"] * len(colunas)
-    marcadores = ", ".join(____)
+    marcadores = ", ".join(["%s"] * len(colunas))
     sql = f"INSERT INTO {tabela} ({', '.join(colunas)}) VALUES ({marcadores})"
-    # COMPLETE: envie em lote com banco.inserir_em_lote(conexao, sql, linhas)
-    banco.____(con, sql, tuplas(dados, colunas))
+    banco.inserir_em_lote(con, sql, tuplas(dados, colunas))
     print(f"   {tabela}: {len(dados)} linhas")
 
 
@@ -54,8 +30,7 @@ def main():
     con = banco.conectar()
     try:
         # 1) Cria as tabelas no banco previamente configurado.
-        # COMPLETE: execute o arquivo SQL de criacao: banco.executar_script(conexao, caminho_do_arquivo)
-        banco.____(con, config.PASTA_SQL / "01_criar_banco.sql")
+        banco.executar_script(con, config.PASTA_SQL / "01_criar_banco.sql")
         # PRONTO: Full Load. Limpa todas as tabelas relacionadas na mesma transacao.
         banco.executar(con, "TRUNCATE TABLE fato_item_contratado, dim_orgao, dim_fornecedor, dim_modalidade, dim_localidade RESTART IDENTITY")
         carregar_tabelas(con)
@@ -83,26 +58,28 @@ def carregar_tabelas(con):
 
     # 3) Fato (depois das dimensoes)
     fato = ler("fato_item_contratado")
-    # dias_ciclo vem como 48.0 (decimal) porque tem vazios; o banco quer inteiro. COMPLETE: converta para o tipo "Int64"
-    fato["dias_ciclo"] = fato["dias_ciclo"].astype(____)
+    # Ciclos ausentes ficam como <NA>; os demais são inteiros de dias.
+    fato["dias_ciclo"] = fato["dias_ciclo"].astype("Int64")
     colunas = ["numero_controle_pncp", "numero_item", "sk_orgao", "sk_fornecedor", "sk_modalidade", "sk_localidade",
                "data_publicacao", "data_homologacao", "descricao_item", "perfil_gasto", "quantidade",
                "valor_unitario_estimado", "valor_total_estimado", "valor_unitario_homologado", "valor_total_homologado",
                "comparavel", "economia_valor", "dias_ciclo"]
-    # COMPLETE: o nome da tabela da fato
-    inserir(con, ____, colunas, fato)
+    inserir(con, "fato_item_contratado", colunas, fato)
 
     # 4) Conferencia: o que esta no banco tem que bater com a prova real (anexo 8 do enunciado)
     print("Conferencia:")
     for tabela, esperado in [("fato_item_contratado", 6126), ("dim_orgao", 363), ("dim_fornecedor", 2652),
                              ("dim_modalidade", 7), ("dim_localidade", 27)]:
-        # COMPLETE: conte as linhas da tabela com SELECT COUNT(*)
-        n = banco.consultar(con, f"SELECT ____ FROM {tabela}")[0][0]
+        n = banco.consultar(con, f"SELECT COUNT(*) FROM {tabela}")[0][0]
         desconhecidos = 0
         if tabela != "fato_item_contratado":
             sk = "sk_" + tabela.removeprefix("dim_")
             desconhecidos = banco.consultar(con, f"SELECT COUNT(*) FROM {tabela} WHERE {sk} = -1")[0][0]
-        print(f"   {tabela}: {n} (referencia {esperado}; desconhecidos {desconhecidos}) -> {'OK' if n - desconhecidos == esperado else 'CONFERIR'}")
+        n_conhecidos = n - desconhecidos
+        estado = "OK" if n_conhecidos == esperado else "FALHOU"
+        print(f"   {tabela}: {n} (referência {esperado}; desconhecidos {desconhecidos}) -> {estado}")
+        if n_conhecidos != esperado:
+            raise RuntimeError(f"Contagem inesperada na tabela {tabela}: {n_conhecidos} != {esperado}")
 
 
 if __name__ == "__main__":

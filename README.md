@@ -47,6 +47,18 @@ python -c "from src import banco; c = banco.conectar(); print('Conexão PostgreS
 
 O teste precisa de um servidor PostgreSQL ativo na configuração indicada pelo `.env`. Não versione `.env` nem credenciais reais.
 
+## Modelo dimensional e carga PostgreSQL
+
+Crie uma vez o banco `pncp_controladoria` no pgAdmin ou equivalente. O DDL [`sql/01_criar_banco.sql`](sql/01_criar_banco.sql) cria primeiro as quatro dimensões e depois a fato, com PKs, FKs, chaves únicas e restrições. O diagrama e o grão estão em [docs/modelo_estelar.md](docs/modelo_estelar.md).
+
+Com o ambiente virtual ativo e `.env` configurado, execute:
+
+```powershell
+python -m src.carregar
+```
+
+O comando gera Silver e Gold, aplica o DDL e faz Full Load em uma transação: limpa os dados existentes, carrega dimensões antes da fato e confere as contagens. Em caso de erro, a transação é revertida.
+
 ## Andamento
 
 O ambiente Python e as dependências estão preparados. O pipeline mantém Bronze em `data/raw/` e gera as camadas Silver e Gold em `data/processed/`.
